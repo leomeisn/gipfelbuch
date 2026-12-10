@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Gipfelbuch – Check-in</title>
+<style>
+  :root { --night:#141C30; --snow:#F4F6FA; --ok:#2E7D32; --late:#B26A00; --bad:#C62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--snow); color:#1b1f2a; }
+  header { background:var(--night); color:#fff; padding:14px 18px; font-weight:700; letter-spacing:.2px; }
+  main { max-width:560px; margin:0 auto; padding:18px; }
+  .status { border-radius:14px; padding:18px; color:#fff; font-size:1.25rem; font-weight:700; line-height:1.3; }
+  .row { background:#fff; border-radius:12px; padding:12px 14px; margin-top:10px; }
+  .label { font-size:.8rem; color:#5b6476; }
+  .value { font-size:1.05rem; margin-top:2px; }
+  a.btn { display:inline-block; margin:6px 8px 0 0; padding:10px 14px; border-radius:10px; background:var(--night);
+          color:#fff; text-decoration:none; font-weight:600; }
+  a.sos { background:var(--bad); }
+  .hint { font-size:.85rem; color:#5b6476; margin-top:16px; line-height:1.45; }
+  .muted { color:#5b6476; }
+</style>
+</head>
+<body>
+<header>Gipfelbuch</header>
+<main id="m"><p class="muted" id="loading">…</p></main>
+<script>
+(function () {
+  var URL_ = "https://xwbizdblxqrueahailyf.supabase.co", KEY = "sb_publishable_DCvPAPi7WpZcntGnassNmA_4oclLUD4";
+  var lang = (navigator.language || "de").slice(0, 2);
+  if (["de", "it", "en"].indexOf(lang) < 0) lang = "en";
+  var T = {
+    de: { out: "{n} ist unterwegs", late: "{n} ist etwas spät dran", overdue: "{n} ist überfällig",
+          done: "{n} ist sicher zurück", cancelled: "{n} hat den Check-in beendet", none: "Dieser Link ist ungültig oder abgelaufen.",
+          due: "Zurück geplant bis", alert: "Kontakte werden gewarnt um", started: "Gestartet", route: "Route / Plan",
+          last: "Letzte Position", nopos: "Noch keine Position", maps: "In Google Maps", osm: "In OpenStreetMap",
+          updated: "Aktualisiert", call: "Notruf 112",
+          help: "Versuche zuerst, die Person anzurufen oder ihr zu schreiben – vielleicht hat sie kein Netz oder vergessen, sich zu melden. Erreichst du sie nicht und machst dir Sorgen, ruf 112 an und nenne die letzte Position und die Route.",
+          auto: "Die Seite aktualisiert sich jede Minute." },
+    it: { out: "{n} è in giro", late: "{n} è un po' in ritardo", overdue: "{n} è in ritardo", done: "{n} è rientrato",
+          cancelled: "{n} ha chiuso il check-in", none: "Questo link non è valido o è scaduto.",
+          due: "Rientro previsto entro", alert: "I contatti vengono avvisati alle", started: "Partito", route: "Percorso / piano",
+          last: "Ultima posizione", nopos: "Nessuna posizione", maps: "In Google Maps", osm: "In OpenStreetMap",
+          updated: "Aggiornato", call: "Chiama il 112",
+          help: "Prova prima a chiamare o scrivere alla persona – forse non ha rete o ha dimenticato di confermare. Se non la raggiungi e sei preoccupato, chiama il 112 indicando l'ultima posizione e il percorso.",
+          auto: "La pagina si aggiorna ogni minuto." },
+    en: { out: "{n} is out", late: "{n} is running a bit late", overdue: "{n} is overdue", done: "{n} is back safely",
+          cancelled: "{n} ended the check-in", none: "This link is invalid or has expired.",
+          due: "Planned back by", alert: "Contacts will be alerted at", started: "Started", route: "Route / plan",
+          last: "Last position", nopos: "No position yet", maps: "Google Maps", osm: "OpenStreetMap",
+          updated: "Updated", call: "Call 112",
+          help: "First try to call or message them – maybe they have no signal or forgot to check in. If you can't reach them and you're worried, call 112 and give the last position and the route.",
+          auto: "This page refreshes every minute." }
+  }[lang];
+  var token = (location.hash.match(/t=([0-9a-f]{32})/) || [])[1];
+  var m = document.getElementById("m");
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function time(iso) {
+    if (!iso) return "";
+    var d = new Date(iso), now = new Date();
+    var opt = { hour: "2-digit", minute: "2-digit" };
+    if (d.toDateString() !== now.toDateString()) { opt.weekday = "short"; opt.day = "numeric"; opt.month = "short"; }
+    return d.toLocaleString(lang === "en" ? "en-GB" : lang, opt);
+  }
+  function row(label, value) { return '<div class="row"><div class="label">' + esc(label) + '</div><div class="value">' + value + "</div></div>"; }
+  function render(c) {
+    if (!c) { m.innerHTML = '<p class="muted">' + esc(T.none) + "</p>"; return; }
+    var st = c.status, color = "var(--ok)", text = T.out;
+    if (st === "late") { color = "var(--late)"; text = T.late; }
+    if (st === "overdue") { color = "var(--bad)"; text = T.overdue; }
+    if (st === "done") { color = "var(--ok)"; text = T.done; }
+    if (st === "cancelled") { color = "#5b6476"; text = T.cancelled; }
+    var open = st === "active" || st === "late" || st === "overdue";
+    var h = '<div class="status" style="background:' + color + '">' + esc(text.replace("{n}", c.name)) + "</div>";
+    if (open) {
+      h += row(T.due, esc(time(c.due_at)));
+      if (st !== "overdue") h += row(T.alert, esc(time(c.alert_at)));
+    }
+    h += row(T.started, esc(time(c.started_at)));
+    if (c.note) h += row(T.route, esc(c.note));
+    if (c.last_lat != null && c.last_lon != null) {
+      var ll = c.last_lat + "," + c.last_lon;
+      h += row(T.last, esc(time(c.last_at)) + " · " + esc(ll) +
+        (c.battery != null ? " · 🔋 " + esc(c.battery) + " %" : "") +
+        '<br><a class="btn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ll) + '" rel="noopener">' + esc(T.maps) + "</a>" +
+        '<a class="btn" href="https://www.openstreetmap.org/?mlat=' + encodeURIComponent(c.last_lat) + "&mlon=" + encodeURIComponent(c.last_lon) + '#map=15/' + encodeURIComponent(c.last_lat) + "/" + encodeURIComponent(c.last_lon) + '" rel="noopener">' + esc(T.osm) + "</a>");
+    } else if (open) {
+      h += row(T.last, esc(T.nopos));
+    }
+    if (st === "overdue") h += '<p class="hint">' + esc(T.help) + '</p><a class="btn sos" href="tel:112">' + esc(T.call) + "</a>";
+    if (open) h += '<p class="hint">' + esc(T.auto) + " " + esc(T.updated) + ": " + esc(time(new Date().toISOString())) + "</p>";
+    m.innerHTML = h;
+  }
+  function load() {
+    if (!token) { render(null); return; }
+    fetch(URL_ + "/rest/v1/rpc/get_checkin_public", {
+      method: "POST",
+      headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_token: token })
+    }).then(function (r) { return r.json(); }).then(render).catch(function () {
+      if (document.getElementById("loading")) render(null);
+    });
+  }
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>
